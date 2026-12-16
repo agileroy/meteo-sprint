@@ -154,18 +154,30 @@ test('présence : un navigateur compte une fois, l\'animateur seul la lit', asyn
   assert.equal(host.participants, null);
 });
 
-test('purge : salles de plus de 30 jours supprimées au lancement suivant, historique intact', async () => {
+test('purge : l\'animateur supprime au lancement suivant ses salles de plus de 30 jours, historique intact', async () => {
   const { server, make, tick } = setup();
   const anim = make('anim');
   const { teamId } = await anim.store.createTeam('Phénix');
   const old = await anim.store.createSession(teamId, 'Sprint 1');
   await make('a').store.vote(old.code, 5);
   await anim.store.reveal(old.code, await anim.store.getMeta(old.code), server.read(`meteo/sessions/${old.code}/votes`));
-  tick(ROOM_TTL_MS + 1000);
   const other = make('autre-animateur');
   const second = await other.store.createTeam('Autre');
-  await other.store.createSession(second.teamId, '');
+  const foreign = await other.store.createSession(second.teamId, '');
+  tick(ROOM_TTL_MS + 1000);
+  await anim.store.createSession(teamId, 'Sprint 2');
   assert.equal(server.read(`meteo/sessions/${old.code}`), null);
   assert.equal(server.read(`meteo/expiry/${old.code}`), null);
+  assert.ok(server.read(`meteo/sessions/${foreign.code}`), 'la salle d\'un autre animateur n\'est pas touchée par ce ménage');
   assert.equal(historyList(server.read(`meteo/teams/${teamId}/history`)).length, 1);
+});
+
+test('la liste des codes réservés n\'est lisible par personne ; une réservation se lit par son code', async () => {
+  const { make } = setup();
+  const anim = make('anim');
+  const { teamId } = await anim.store.createTeam('Phénix');
+  const { code } = await anim.store.createSession(teamId, '');
+  const other = make('autre');
+  await assert.rejects(() => other.db.get('meteo/expiry'));
+  assert.equal(typeof await other.db.get(`meteo/expiry/${code}/createdAt`), 'number');
 });

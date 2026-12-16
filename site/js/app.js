@@ -1,6 +1,6 @@
 // Point d'entrée : choisit la base (Firebase, ou mémoire partagée entre onglets avec ?demo) et lance l'interface.
 import { firebaseConfig } from './firebase-config.js?v=__VERSION__';
-import { createMeteoStore } from './meteo-store.js?v=__VERSION__';
+import { createMeteoStore, storedList } from './meteo-store.js?v=__VERSION__';
 import { startApp, showFatal } from './ui.js?v=__VERSION__';
 
 const demo = new URLSearchParams(location.search).has('demo');
@@ -15,7 +15,7 @@ async function createDb() {
 }
 
 createDb()
-  .then((db) => startApp(createMeteoStore(db), { demo }))
+  .then((db) => startApp(createMeteoStore(db, { hosted: storedList(demo ? 'meteo.demo-hosted' : 'meteo.hosted') }), { demo }))
   .catch((error) => {
     console.error(error);
     showFatal('Service indisponible : réessayez depuis votre téléphone, hors VPN.');
