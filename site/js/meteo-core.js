@@ -319,3 +319,21 @@ export function ballotsOf(votes, participants, max = BALLOTS_MAX) {
   const items = uids.map((uid) => ({ uid, voted: voters.has(uid) }));
   return { items: items.slice(0, max), more: Math.max(0, items.length - max) };
 }
+
+/**
+ * Bulletin à coller dans un compte rendu : équipe et sprint, météo dominante, indice, répartition,
+ * et l'écart avec le sprint précédent s'il est connu (`previous` = entrée d'historique).
+ */
+export function summaryText({ teamName = '', label = '', counts, previous = null }) {
+  const total = totalOf(counts);
+  const head = `Météo du sprint · ${[normalizeText(teamName), normalizeText(label)].filter(Boolean).join(' · ') || 'sans titre'}`;
+  if (!total) return `${head}\nAucun vote.`;
+  const index = weatherIndex(counts);
+  const lines = [head, `${joinNames(topWeathers(counts))} · indice ${formatIndex(index)} / 5 · ${plural(total, 'vote')}`];
+  lines.push(distribution(counts).map((row) => `${row.weather.name} ${row.count}`).join(' · '));
+  if (previous?.total) {
+    const delta = Math.round((index - previous.index) * 10) / 10;
+    lines.push(`Sprint précédent (${sprintName(previous)}) : indice ${formatIndex(previous.index)}, ${delta === 0 ? 'stable' : `${delta > 0 ? '+' : '−'}${formatIndex(Math.abs(delta))}`}`);
+  }
+  return lines.join('\n');
+}

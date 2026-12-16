@@ -7,6 +7,7 @@ import {
   isValidKey, isValidVote, weatherFor, valuesOf, countsOf, totalOf, weatherIndex, formatIndex, distribution, topWeathers,
   joinNames, connectedUids, everyoneVoted, situationKey, historyList, sprintName, nextLabel, parseTeams, touchTeam,
   removeTeam, plural, formatDate, formatDay, validateName, tickerItems, skyFor, parseSessionId, weatherOfEntry, lastWeatherText, FORECAST_CARDS, ballotsOf,
+  summaryText, sessionId,
 } from './meteo-core.js?v=__VERSION__';
 
 const $ = (id) => document.getElementById(id);
@@ -1050,6 +1051,7 @@ export async function startApp(store, { demo = false } = {}) {
     $('reveal').hidden = revealed;
     $('reveal').disabled = !values.length;
     $('reopen').hidden = !revealed;
+    $('copy-summary').hidden = !revealed;
     $('auto-switch').hidden = revealed;
     $('live-hint').textContent = revealed
       ? 'Résultats révélés et inscrits dans l\'historique de l\'équipe. Rouvrez les votes pour un retardataire.'
@@ -1106,7 +1108,8 @@ export async function startApp(store, { demo = false } = {}) {
     let teamLoaded = false;
     let stopMeta = () => {};
     let stopData = () => {};
-    function cleanup() { stopMeta(); stopData(); stopCountdown(); }
+    let stopTeam = () => {};
+    function cleanup() { stopMeta(); stopData(); stopTeam(); stopCountdown(); }
     teardown = cleanup;
     stopMeta = store.watchMeta(code, async (value) => {
       if (!value) { cleanup(); history.replaceState(null, '', urlFor()); showHome('Cette météo n\'existe plus.'); return; }
@@ -1117,6 +1120,11 @@ export async function startApp(store, { demo = false } = {}) {
         teamLoaded = true;
         const teamMeta = await store.getTeamMeta(value.teamId).catch(() => null);
         host.teamName = teamMeta?.name ?? '';
+        // Sprint précédent de l'équipe, pour situer ce bulletin dans la synthèse copiée.
+        const sid = sessionId(value.createdAt, code);
+        stopTeam = store.watchTeam(value.teamId, ({ history: raw }) => {
+          host.previous = historyList(raw).filter((e) => e.sid !== sid && e.date < value.createdAt).at(-1) ?? null;
+        });
         if (host.meta?.status === STATUS.revealed) renderHost();
         $('host-team').textContent = `${teamMeta?.name ?? 'Équipe'} · ${formatDate(value.createdAt)}`;
         document.title = `${teamMeta?.name ?? 'Météo'} · ${value.label || code} (animateur)`;
@@ -1134,6 +1142,14 @@ export async function startApp(store, { demo = false } = {}) {
   wireCopy($('room-copy'), $('room-copy-status'), () => host.joinUrl);
 
   $('reveal').addEventListener('click', doReveal);
+  $('copy-summary').addEventListener('click', async () => {
+    const button = $('copy-summary');
+    const counts = countsOf(valuesOf(host.data.votes));
+    try { await navigator.clipboard.writeText(summaryText({ teamName: host.teamName, label: host.meta?.label, counts, previous: host.previous ?? null })); button.textContent = 'Bulletin copié'; }
+    catch { button.textContent = 'Copie impossible ici'; }
+    setTimeout(() => { button.textContent = 'Copier le bulletin'; }, 1800);
+  });
+
   $('reopen').addEventListener('click', async () => {
     $('reopen').disabled = true;
     // La situation actuelle ne relance pas la révélation automatique : il faut un nouveau vote ou un nouvel arrivant.

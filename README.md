@@ -75,3 +75,7 @@ Chaque push sur `main` lance les tests puis publie `site/` sur GitHub Pages ; un
 ## Méthode
 
 Les évolutions passent par [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`openspec/`) : proposition, conception, specs et tâches, en français, avant le code.
+
+## Copier le bulletin
+
+Une fois la météo révélée, l'animateur dispose de **« Copier le bulletin »** : équipe et sprint, météo dominante, indice sur 5, répartition des cinq météos, et l'écart d'indice avec le sprint précédent de l'équipe, prêts à coller dans un compte rendu.
