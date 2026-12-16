@@ -92,7 +92,7 @@ L'animateur SHALL pouvoir cliquer sur « Révéler maintenant » dès qu'il y a 
 - **THEN** les résultats apparaissent pour tous, calculés sur 6 votes
 
 ### Requirement: Purge après 30 jours
-Les salles SHALL être supprimées 30 jours après leur création : n'importe quel navigateur SHALL pouvoir supprimer une salle expirée, et le lancement d'une météo SHALL supprimer les salles expirées. Avant 30 jours, seul l'animateur de la salle SHALL pouvoir la supprimer. La purge MUST NOT toucher à l'historique des équipes.
+Les salles SHALL être supprimées 30 jours après leur création : n'importe quel navigateur SHALL pouvoir supprimer une salle expirée, et le lancement d'une météo SHALL supprimer les salles expirées que ce navigateur a lancées (il garde la liste de leurs codes). La liste des codes réservés MUST NOT être lisible : une réservation ne se lit que par son code. Avant 30 jours, seul l'animateur de la salle SHALL pouvoir la supprimer. La purge MUST NOT toucher à l'historique des équipes.
 
 #### Scenario: Salle ancienne
 - **GIVEN** une salle créée il y a 31 jours, révélée et inscrite dans l'historique de son équipe

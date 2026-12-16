@@ -55,7 +55,7 @@ meteo/teams/{teamId}/meta             { name, createdAt }                     li
 meteo/teams/{teamId}/secret           clé d'animation (20 caractères)          illisible par quiconque
 meteo/teams/{teamId}/owners/{uid}     copie de la clé : ce navigateur anime l'équipe
 meteo/teams/{teamId}/history/{sid}    { label, date, counts: { soleil, eclaircies, nuageux, pluie, orage }, total }
-meteo/expiry/{code}                   { createdAt, hostUid }                   réservation du code, purge à 30 jours
+meteo/expiry/{code}                   { createdAt, hostUid }                   réservation du code, purge à 30 jours (lisible par son code seulement, la liste ne l'est pas)
 meteo/sessions/{code}/meta            { teamId, hostUid, createdAt, label, status: open | revealed }
 meteo/sessions/{code}/votes/{uid}     1 à 5, lisibles par l'animateur, ou par tous après la révélation
 meteo/sessions/{code}/participants/{uid}/connections/{id}   présence (une entrée par onglet)

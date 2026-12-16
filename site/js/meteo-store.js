@@ -17,7 +17,25 @@ function cryptoRandom() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 }
 
-export function createMeteoStore(db, { random = cryptoRandom } = {}) {
+/** Liste des codes créés par ce navigateur, en mémoire (tests). L'application passe une liste gardée dans le navigateur. */
+export function memoryList() {
+  let list = [];
+  return { read: () => [...list], write: (next) => { list = [...next]; } };
+}
+
+/** Liste des codes créés par ce navigateur, gardée dans localStorage sous `key`. */
+export function storedList(key) {
+  return {
+    read() {
+      try { const list = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(list) ? list.filter((c) => typeof c === 'string') : []; } catch { return []; }
+    },
+    write(list) {
+      try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* stockage indisponible : pas de ménage automatique */ }
+    },
+  };
+}
+
+export function createMeteoStore(db, { random = cryptoRandom, hosted = memoryList() } = {}) {
   let stopPresence = null;
   let presenceFor = null;
 
@@ -113,14 +131,24 @@ export function createMeteoStore(db, { random = cryptoRandom } = {}) {
 
     // ------------------------------------------------------------ Salles (animateur)
 
-    /** Supprime les salles de plus de 30 jours (les règles l'autorisent à tous au-delà de ce délai). */
+    /**
+     * Supprime les salles créées par ce navigateur il y a plus de 30 jours (les règles l'autorisent
+     * à tous au-delà de ce délai) et oublie celles qui n'existent plus. La liste des codes réservés n'est
+     * lisible par personne : chaque réservation se lit par son code.
+     */
     async sweepExpired() {
-      const expiry = (await db.get(`${ROOT}/expiry`).catch(() => null)) ?? {};
+      const codes = [...new Set(hosted.read())];
+      if (!codes.length) return [];
       const limit = db.serverNow() - ROOM_TTL_MS;
-      const old = Object.entries(expiry).filter(([, e]) => typeof e?.createdAt === 'number' && e.createdAt < limit);
-      await Promise.all(old.map(([code]) =>
+      const entries = await Promise.all(codes.map(async (code) =>
+        [code, await db.get(`${ROOT}/expiry/${code}/createdAt`).catch(() => undefined)]));
+      const old = entries.filter(([, createdAt]) => typeof createdAt === 'number' && createdAt < limit).map(([code]) => code);
+      const gone = entries.filter(([, createdAt]) => createdAt === null).map(([code]) => code);
+      await Promise.all(old.map((code) =>
         db.update(ROOT, { [`sessions/${code}`]: null, [`expiry/${code}`]: null }).catch(() => {})));
-      return old.map(([code]) => code);
+      const drop = new Set([...old, ...gone]);
+      if (drop.size) hosted.write(hosted.read().filter((code) => !drop.has(code)));
+      return old;
     },
 
     /** Lance une météo pour l'équipe ; ce navigateur anime la salle. Renvoie { code, createdAt }. */
@@ -134,6 +162,7 @@ export function createMeteoStore(db, { random = cryptoRandom } = {}) {
         const reserved = await db.claim(`${ROOT}/expiry/${code}`, { createdAt: db.TIMESTAMP, hostUid: db.uid });
         if (!reserved) continue;
         const createdAt = (await db.get(`${ROOT}/expiry/${code}/createdAt`)) ?? db.serverNow();
+        hosted.write([...hosted.read().filter((c) => c !== code), code]);
         try {
           await db.set(`${sessionPath(code)}/meta`, { teamId, hostUid: db.uid, createdAt, label, status: STATUS.open });
         } catch (failure) {
